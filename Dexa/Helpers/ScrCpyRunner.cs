@@ -12,6 +12,7 @@ public class ScrCpyRunner : IDisposable
     private Process? _scrCpyProcess;
     private IntPtr _scrCpyHwnd;
     private int _restartPending;
+    private int _restartRequested;
     private string? _recordFile;
     private Stopwatch? _stopwatch;
     private int _reconnectAttempts;
@@ -123,12 +124,19 @@ public class ScrCpyRunner : IDisposable
             return;
         Task.Run(() =>
         {
-            try { DisposeProcess(clearRecording: false, forceKill: true); }
+            try { RestartScrcpy(forceKill: true); }
             finally
             {
                 Interlocked.Exchange(ref _restartPending, 0);
             }
         });
+    }
+
+    // forceKill: false — zamyka okno i czeka na wyjście, żeby scrcpy domknęło plik nagrania
+    private void RestartScrcpy(bool forceKill)
+    {
+        Interlocked.Exchange(ref _restartRequested, 1);
+        DisposeProcess(clearRecording: false, forceKill: forceKill);
     }
 
     public void ToggleRecording()
@@ -137,7 +145,7 @@ public class ScrCpyRunner : IDisposable
         {
             this._recordFile = null;
             Device.IsRecording = false;
-            DisposeProcess(clearRecording: false, forceKill: false);
+            Task.Run(() => RestartScrcpy(forceKill: false));
         }
         else
         {
@@ -158,7 +166,7 @@ public class ScrCpyRunner : IDisposable
 
                 this._recordFile = saveFileDialog.FileName;
                 Device.IsRecording = true;
-                Task.Run(() => DisposeProcess(clearRecording: false, forceKill: false));
+                Task.Run(() => RestartScrcpy(forceKill: false));
             });
         }
     }
@@ -262,6 +270,13 @@ public class ScrCpyRunner : IDisposable
 
                     if (!IsRunning)
                         break;
+
+                    // Restart zlecony przez Dexa (nagrywanie, tryb gamingowy) — nie wyłączaj urządzenia
+                    if (Interlocked.Exchange(ref _restartRequested, 0) == 1)
+                    {
+                        LogMessage("Restart scrcpy na żądanie");
+                        continue;
+                    }
 
                     if (exitCode == ScrcpyExitDisconnected && Device?.IsRunning == true)
                     {
@@ -630,6 +645,7 @@ public class ScrCpyRunner : IDisposable
 
     public void RestartProcess()
     {
+        Interlocked.Exchange(ref _restartRequested, 1);
         DisposeProcess();
     }
 
