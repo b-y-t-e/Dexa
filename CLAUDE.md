@@ -65,14 +65,14 @@ Entites/Device                — model urządzenia (DeviceWindow, DeviceMedia)
 
 ## Patche scrcpy
 
-Źródła: `D:\work\sources\scrcpy-src` (v4.1, gałąź `dexa-patches` zrebase’owana na tag `v4.1`)
+Źródła: `D:\work\sources\scrcpy-src` (v5.0.1, gałąź `dexa-patches` zrebase’owana na tag `v5.0.1`)
 Dokumentacja patchów: `D:\work\sources\scrcpy-src\scrcpy-patches.md`
 
 Aktywne patche:
 - **`--no-auto-resize`** — blokuje automatyczne zmienianie rozmiaru okna przy rotacji urządzenia
 - **`--auto-rotate-on-resize`** — gdy użytkownik zmienia rozmiar okna, po 1s debounce obraca telefon przez ADB
 
-Przy upgrade scrcpy: w scrcpy-src `git fetch --tags && git rebase <nowy-tag>` na gałęzi `dexa-patches`, podmienić `Dexa/scrcpy/scrcpy-server` na wersję z release (musi zgadzać się z klientem!), rebuild.
+Przy upgrade scrcpy: w scrcpy-src `git fetch --tags && git rebase <nowy-tag>` na gałęzi `dexa-patches`, podmienić `Dexa/scrcpy/scrcpy-server` oraz DLL-e (FFmpeg/SDL/libusb/adb) na wersje z oficjalnego `scrcpy-win64-<tag>.zip` (server musi zgadzać się z klientem, a major wersje DLL z tymi, które linkuje build MSYS2 — sprawdź `objdump -p scrcpy.exe | grep "DLL Name"`; przy zmianie nazw DLL zaktualizuj `Dexa.csproj`), rebuild.
 
 ## Konwencje
 

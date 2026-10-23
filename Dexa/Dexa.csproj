@@ -43,13 +43,13 @@
         <None Update="scrcpy\AdbWinUsbApi.dll">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="scrcpy\avcodec-62.dll">
+        <None Update="scrcpy\avcodec-63.dll">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="scrcpy\avformat-62.dll">
+        <None Update="scrcpy\avformat-63.dll">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="scrcpy\avutil-60.dll">
+        <None Update="scrcpy\avutil-61.dll">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
         <None Update="scrcpy\icon.png">
@@ -82,7 +82,7 @@
         <None Update="scrcpy\SDL3.dll">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="scrcpy\swresample-6.dll">
+        <None Update="scrcpy\swresample-7.dll">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
         <None Include="Icons\DexaLogo.png">
