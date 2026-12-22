@@ -51,6 +51,32 @@ public static class NativeWindowHelper
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    /// <summary>
+    /// Czy użytkownik pracuje teraz w oknie Dexy
+    /// </summary>
+    public static bool IsDexaInForeground() => GetForegroundDexaWindow() != IntPtr.Zero;
+
+    /// <summary>
+    /// Okno Dexy, w którym użytkownik teraz pracuje, albo IntPtr.Zero
+    /// </summary>
+    public static IntPtr GetForegroundDexaWindow()
+    {
+        var foregroundWindow = GetForegroundWindow();
+        GetWindowThreadProcessId(foregroundWindow, out var processId);
+        var isDexaWindow = processId == Environment.ProcessId && IsWindowVisible(foregroundWindow);
+        return isDexaWindow ? foregroundWindow : IntPtr.Zero;
+    }
+
     /// <summary>
     /// Pokazuje okno
     /// </summary>

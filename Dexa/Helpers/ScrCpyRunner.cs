@@ -11,7 +11,6 @@ public class ScrCpyRunner : IDisposable
 {
     private Process? _scrCpyProcess;
     private IntPtr _scrCpyHwnd;
-    private int _restartPending;
     private int _restartRequested;
     private readonly ManualResetEventSlim _stopSignal = new();
     private readonly object _processLock = new();
@@ -22,6 +21,7 @@ public class ScrCpyRunner : IDisposable
     private const int ScrcpyExitDisconnected = 2;
     private const int MaxReconnectAttempts = 6;
     private const int MaxRecordingSaveMilliseconds = 99999;
+    private const string SdlActivateWhenShownVariable = "SDL_WINDOW_ACTIVATE_WHEN_SHOWN";
 
     public bool IsRunning { get; private set; }
     public bool IsFinished => !IsRunning || IsStopRequested;
@@ -121,21 +121,7 @@ public class ScrCpyRunner : IDisposable
     {
         LogMessage("Przełączanie trybu gamingowego");
         Device.IsGameMode = !Device.IsGameMode;
-        ScheduleRestart();
-    }
-
-    private void ScheduleRestart()
-    {
-        if (Interlocked.CompareExchange(ref _restartPending, 1, 0) != 0)
-            return;
-        PendingClosings.Run(() =>
-        {
-            try { RestartProcess(); }
-            finally
-            {
-                Interlocked.Exchange(ref _restartPending, 0);
-            }
-        });
+        PendingClosings.Run(RestartProcess);
     }
 
     // Zamyka okno i czeka na wyjście, żeby scrcpy domknęło plik nagrania
@@ -214,9 +200,16 @@ public class ScrCpyRunner : IDisposable
     private void ApplyAlwaysOnTop(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return;
-        var insertAfter = Device.IsAlwaysOnTop ? NativeWindowHelper.HWND_TOPMOST : NativeWindowHelper.HWND_NOTOPMOST;
+        var insertAfter = Device.IsAlwaysOnTop ? GetAlwaysOnTopPlacement() : NativeWindowHelper.HWND_NOTOPMOST;
         NativeWindowHelper.SetWindowPos(hwnd, insertAfter, 0, 0, 0, 0,
             NativeWindowHelper.SWP_NOMOVE | NativeWindowHelper.SWP_NOSIZE | NativeWindowHelper.SWP_NOACTIVATE);
+    }
+
+    // Tuż pod otwartym oknem Dexy, które też jest na wierzchu — zasłonięte nie pozwoliłoby kliknąć kolejnej opcji
+    private static IntPtr GetAlwaysOnTopPlacement()
+    {
+        var dexaWindow = NativeWindowHelper.GetForegroundDexaWindow();
+        return dexaWindow == IntPtr.Zero ? NativeWindowHelper.HWND_TOPMOST : dexaWindow;
     }
 
     public void Start()
@@ -259,9 +252,12 @@ public class ScrCpyRunner : IDisposable
                     PendingClosings.RunAndWait(() => isStarted = StartNewScrcpyProcess());
                     if (!isStarted)
                     {
+                        // Start przerwany przez użytkownika, np. kolejną zmianą opcji, nie jest nieudany
                         if (!IsStopRequested && _restartRequested == 0)
+                        {
                             Device.HasStartFailed = true;
-                        retryCount++;
+                            retryCount++;
+                        }
                         if (maxRetries == retryCount)
                         {
                             Stop();
@@ -412,7 +408,7 @@ public class ScrCpyRunner : IDisposable
         if (IsValidWindowHandle())
         {
             RegisterWindowForKeyboardEvents();
-            ActivateWindow();
+            ShowScrcpyWindow();
             return true;
         }
         else
@@ -469,6 +465,9 @@ public class ScrCpyRunner : IDisposable
         if (!Device.IsFullscreen)
             startInfo.WindowStyle = ProcessWindowStyle.Minimized;
 
+        if (NativeWindowHelper.IsDexaInForeground())
+            startInfo.Environment[SdlActivateWhenShownVariable] = "0";
+
         return startInfo;
     }
 
@@ -497,6 +496,17 @@ public class ScrCpyRunner : IDisposable
         KeyboardInterceptorWinForms.AddWindowHandle(_scrCpyHwnd);
     }
 
+    // Okno zasobnika chowa się po utracie fokusu — restart po zmianie opcji nie może mu go zabrać
+    private void ShowScrcpyWindow()
+    {
+        if (NativeWindowHelper.IsDexaInForeground())
+            NativeWindowHelper.ShowWindow(_scrCpyHwnd, NativeWindowHelper.SW_SHOWNOACTIVATE);
+        else
+            ActivateWindow();
+
+        ApplyAlwaysOnTop(_scrCpyHwnd);
+    }
+
     private void ActivateWindow()
     {
         LogMessage($"Aktywacja okna scrcpy (hwnd: 0x{_scrCpyHwnd.ToInt64():X})");
@@ -515,8 +525,6 @@ public class ScrCpyRunner : IDisposable
             LogMessage("Nie udało się aktywować okna scrcpy");
             TryAlternativeWindowActivation();
         }
-
-        ApplyAlwaysOnTop(_scrCpyHwnd);
     }
 
     private void TryAlternativeWindowActivation()
