@@ -243,6 +243,9 @@ public class ScrCpyRunner : IDisposable
                 try
                 {
                     CleanupPreviousProcess();
+                    // Nowy proces i tak startuje z aktualnymi ustawieniami — zaległe żądanie restartu
+                    // przejęłoby późniejsze zamknięcie okna przez użytkownika
+                    Interlocked.Exchange(ref _restartRequested, 0);
                     if (!StartNewScrcpyProcess())
                     {
                         retryCount++;
