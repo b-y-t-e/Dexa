@@ -16,6 +16,9 @@
     document.documentElement.lang = lang;
     if (lang === 'en') {                       // bez mignięcia polskim tekstem
       document.documentElement.classList.add('wait');
+      const title = document.querySelector('title');
+      title.dataset.pl = title.textContent;
+      title.textContent = title.dataset.en;
       addEventListener('load', () => document.documentElement.classList.remove('wait'));
     }
   })();
@@ -441,7 +444,7 @@ footer span{margin-right:auto}
   // Teksty w HTML są po polsku, a wersja angielska stoi obok w data-en i data-en-<atrybut>
   const root = document.documentElement, texts = [], attrs = [];
   document.querySelectorAll('*').forEach(el => [...el.attributes].forEach(({ name, value }) => {
-    if (name === 'data-en') texts.push({ el, pl: el.innerHTML, en: value });
+    if (name === 'data-en') texts.push({ el, pl: el.dataset.pl ?? el.innerHTML, en: value });
     else if (name.startsWith('data-en-')) { const attr = name.slice(8); attrs.push({ el, attr, pl: el.getAttribute(attr), en: value }); }
   }));
   const tr = (pl, en) => root.lang === 'pl' ? pl : en;
