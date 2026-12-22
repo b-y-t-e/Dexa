@@ -2,10 +2,13 @@
 """
 Bumps patch version, commits version.txt, pushes tag -> GitHub Actions builds the
 Velopack package and publishes a GitHub Release (Setup.exe + update feed).
+Then publish_site.py puts the installer and the landing page on our sites.
 """
 import subprocess
 import sys
 from pathlib import Path
+
+import publish_site
 
 ROOT = Path(__file__).parent
 
@@ -41,6 +44,9 @@ def main() -> None:
     run(["git", "push", "origin", tag])
 
     print(f"\nTag {tag} pushed - GitHub Actions will build and publish the release.")
+
+    if not publish_site.publish(new_version):
+        sys.exit("Not every site was updated - run: python publish_site.py")
 
 
 if __name__ == "__main__":

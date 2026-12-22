@@ -34,6 +34,9 @@ pod ścieżką instalacji MSYS2 zamiast obok `scrcpy.exe`.
 ## Release i auto-update
 
 - `python deploy.py` — podbija patch w `version.txt`, commituje, pushuje tag `vX.Y.Z`
+- `python publish_site.py` — stronę (`index.html`) i instalator z GitHub Release wysyła przez FTP na
+  https://else.net.pl/dexa/ i https://greysource.eu/dexa/; `deploy.py` uruchamia to sam po wydaniu,
+  `--page-only` wysyła samą stronę. Dostęp w `.env` (poza gitem, wzór w `.env.example`)
 - `.github/workflows/release.yml` — na tagu: `dotnet publish` → `vpk pack --packId Dexa` → GitHub Release
   (`Dexa-win-Setup.exe`, `*-full.nupkg`, `releases.win.json`)
 - `Helpers/UpdateService` — Velopack `GithubSource` (repo musi być publiczne), sprawdza co 10 min,
