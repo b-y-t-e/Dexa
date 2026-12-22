@@ -83,4 +83,8 @@ Przy upgrade scrcpy: w scrcpy-src `git fetch --tags && git rebase <nowy-tag>` na
 - Namespaces są niespójne (legacy `Else.PhoneMirror.*` w encjach i kilku helperach) — nie mieszać
   nowych zmian z namespace refactoringiem
 - Każda zmiana: `dotnet build` dla weryfikacji przed commitem
+- Teksty interfejsu tylko przez `Helpers/Texts.cs` (tabela en/pl): w XAML `{helpers:Text Klucz}`, w kodzie
+  `Texts.Get("Klucz")`; domyślnie język Windows, wybór w `AppSettings.Language`
+- Strona `index.html`: tekst polski w HTML, angielski obok w `data-en` / `data-en-<atrybut>`, w skrypcie `tr(pl, en)`;
+  nazwy opcji na stronie mają być takie same jak w `Texts.cs`
 - Logi do pliku przez `FileLogger.Log(...)` — nie Console.WriteLine

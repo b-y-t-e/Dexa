@@ -44,7 +44,7 @@ namespace Dexa
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Unhandled exception: " + ex.ToString());
+                MessageBox.Show(Texts.Get("UnhandledException", ex));
             }
         }
 
@@ -63,8 +63,8 @@ namespace Dexa
 
             if (!createdNew)
             {
-                System.Windows.MessageBox.Show("An instance of the application is already running.",
-                    "Application already running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                System.Windows.MessageBox.Show(Texts.Get("AlreadyRunning"), AppName,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
                 Shutdown();
                 return;
             }

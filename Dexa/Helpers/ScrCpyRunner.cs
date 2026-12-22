@@ -145,11 +145,11 @@ public class ScrCpyRunner : IDisposable
             {
                 var saveFileDialog = new SaveFileDialog
                 {
-                    Title = "Save recording",
+                    Title = Texts.Get("SaveRecordingTitle"),
                     FileName =
                         $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{string.Join("_", Device.FriendlyName.Split(Path.GetInvalidFileNameChars()))}.mp4",
                     DefaultExt = ".mp4",
-                    Filter = "Video files|*.mp4;*.mkv|All files|*.*"
+                    Filter = $"{Texts.Get("VideoFiles")}|*.mp4;*.mkv|{Texts.Get("AllFiles")}|*.*"
                 };
 
                 var result = saveFileDialog.ShowDialog();

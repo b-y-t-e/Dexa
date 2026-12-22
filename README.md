@@ -10,6 +10,7 @@ Dexa sits in the system tray, notices your phones as they connect (USB or Wi-Fi)
 - **Choose where things happen.** Sound on the PC or on the phone, phone screen on or off, virtual or physical keyboard.
 - **Windows that behave.** Each window reopens where you left it. In free-window mode the phone rotates to match the window's shape.
 - **Handy extras.** Fullscreen, game mode, screen recording and always-on-top, plus auto-reconnect when the link drops.
+- **English and Polish.** Dexa starts in your Windows language; switch it in the tray window at any time.
 - **Always current.** Dexa updates itself quietly from GitHub Releases.
 
 Built on a patched [scrcpy](https://github.com/Genymobile/scrcpy).

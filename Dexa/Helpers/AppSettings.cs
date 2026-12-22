@@ -16,6 +16,9 @@ namespace Dexa.Helpers
         public bool IsAspectRatioUnlocked { get; set; } = false;
         public bool IsAudioEnabled { get; set; } = true;
 
+        /// <summary>"en" albo "pl"; null = język systemu.</summary>
+        public string? Language { get; set; }
+
         private static AppSettings? _cached;
         private static DateTime _cachedWriteTime = DateTime.MinValue;
 

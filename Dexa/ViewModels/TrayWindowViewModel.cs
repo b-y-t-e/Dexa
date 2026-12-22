@@ -44,7 +44,7 @@ namespace Dexa.ViewModels
         private readonly UpdateService _updateService;
 
         public bool HasUpdate => _updateService.HasUpdate;
-        public string UpdateText => $"Version {_updateService.NewVersion} is ready";
+        public string UpdateText => Texts.Get("UpdateReady", _updateService.NewVersion);
         public string? CurrentVersion => _updateService.CurrentVersion;
 
         // Odświeża licznik nagrywania i listę telefonów, dopóki okno jest otwarte.
@@ -95,6 +95,24 @@ namespace Dexa.ViewModels
                 if (!SetProperty(ref _isAudioEnabled, value)) return;
                 _settings.IsAudioEnabled = value;
                 ApplySettings();
+            }
+        }
+
+        // Zmienia tylko napisy, więc działający podgląd i nagrywanie zostają nietknięte.
+        public bool IsPolish
+        {
+            get => Texts.Current.IsPolish;
+            set
+            {
+                if (Texts.Current.IsPolish == value) return;
+                Texts.Current.IsPolish = value;
+                _settings.Language = value ? "pl" : "en";
+                _settings.Save();
+
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(UpdateText));
+                foreach (var device in Devices)
+                    device.RefreshLanguage();
             }
         }
 

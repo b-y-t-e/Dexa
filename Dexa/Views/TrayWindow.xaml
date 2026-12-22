@@ -6,6 +6,7 @@
                   xmlns:views="clr-namespace:Dexa.Views"
                   xmlns:viewModels="clr-namespace:Dexa.ViewModels"
                   xmlns:converters="clr-namespace:Dexa.Converters"
+                  xmlns:helpers="clr-namespace:Dexa.Helpers"
                   xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
                   mc:Ignorable="d"
                   d:DataContext="{d:DesignInstance viewModels:TrayWindowViewModel}"
@@ -41,42 +42,46 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="DeviceName" Text="{Binding DisplayName}" ToolTip="{Binding Name}"
                                            FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                    <Ellipse x:Name="StatusDot" Width="7" Height="7" VerticalAlignment="Center"
+                                <Grid Margin="0,2,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse x:Name="StatusDot" Width="7" Height="7" Margin="0,5,0,0" VerticalAlignment="Top"
                                              StrokeThickness="1.5" Fill="{StaticResource AccentBrush}" />
-                                    <TextBlock Text="{Binding StatusText}" FontSize="12" Margin="6,0,0,0"
+                                    <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" Margin="6,0,0,0" TextWrapping="Wrap"
                                                Foreground="{StaticResource TextMutedBrush}" />
-                                </StackPanel>
+                                </Grid>
                             </StackPanel>
 
                             <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,3,0">
                                 <Button x:Name="WifiButton" Style="{StaticResource IconButton}" Margin="0,0,6,0" Content="&#xE701;"
-                                        ToolTip="Switch this phone to Wi-Fi, so you can unplug the cable"
-                                        AutomationProperties.Name="Switch to Wi-Fi"
+                                        ToolTip="{helpers:Text WifiTip}"
+                                        AutomationProperties.Name="{helpers:Text Wifi}"
                                         Visibility="{Binding CanBeRemoteConnected, Converter={StaticResource BooleanToVisibilityConverter}}"
                                         Command="{Binding DataContext.ConnectWirelessCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}" />
                                 <Button x:Name="RemoveButton" Style="{StaticResource IconButton}" Margin="0,0,6,0" Content="&#xE74D;"
-                                        ToolTip="Remove from the list"
-                                        AutomationProperties.Name="Remove from the list"
+                                        ToolTip="{helpers:Text RemoveFromList}"
+                                        AutomationProperties.Name="{helpers:Text RemoveFromList}"
                                         Visibility="Collapsed"
                                         Command="{Binding DataContext.AskRemoveDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}" />
-                                <Button x:Name="MirrorButton" Style="{StaticResource PrimaryButton}" Content="Mirror"
+                                <Button x:Name="MirrorButton" Style="{StaticResource PrimaryButton}" Content="{helpers:Text Mirror}"
                                         Command="{Binding DataContext.TurnOnDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}" />
-                                <Button x:Name="StopButton" Style="{StaticResource ActionButton}" Content="Stop"
-                                        ToolTip="Stop mirroring" Visibility="Collapsed"
+                                <Button x:Name="StopButton" Style="{StaticResource ActionButton}" Content="{helpers:Text Stop}"
+                                        ToolTip="{helpers:Text StopTip}" Visibility="Collapsed"
                                         Command="{Binding DataContext.TurnOffDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}" />
                             </StackPanel>
 
                             <StackPanel x:Name="RemoveConfirmation" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
                                         Margin="8,0,3,0" Visibility="Collapsed">
-                                <Button Style="{StaticResource ActionButton}" Content="Cancel" Margin="0,0,6,0"
+                                <Button Style="{StaticResource ActionButton}" Content="{helpers:Text Cancel}" Margin="0,0,6,0"
                                         Command="{Binding DataContext.CancelRemoveDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}" />
-                                <Button Content="Remove"
+                                <Button Content="{helpers:Text Remove}"
                                         Command="{Binding DataContext.RemoveDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}">
                                     <Button.Style>
@@ -100,11 +105,11 @@
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
                                         <Setter Property="Tag" Value="&#xE714;" />
-                                        <Setter Property="ToolTip" Value="Record the phone screen to a file (F5)" />
+                                        <Setter Property="ToolTip" Value="{helpers:Text RecordTip}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsRecording}" Value="True">
                                                 <Setter Property="Tag" Value="&#xE71A;" />
-                                                <Setter Property="ToolTip" Value="Stop recording and save the file (F5)" />
+                                                <Setter Property="ToolTip" Value="{helpers:Text RecordStopTip}" />
                                                 <Setter Property="Background" Value="{StaticResource RecordBrush}" />
                                                 <Setter Property="Foreground" Value="{StaticResource RecordTextBrush}" />
                                             </DataTrigger>
@@ -120,7 +125,7 @@
                                 </Button.Style>
                             </Button>
                             <Button Command="{Binding DataContext.ToggleFullscreenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}" Content="Fullscreen" Tag="&#xE740;" ToolTip="Fullscreen (F11)">
+                                    CommandParameter="{Binding}" Content="{helpers:Text Fullscreen}" Tag="&#xE740;" ToolTip="{helpers:Text FullscreenTip}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
                                         <Style.Triggers>
@@ -140,13 +145,13 @@
                                 </Button.Style>
                             </Button>
                             <Button Command="{Binding DataContext.ToggleOrientationCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}" Content="Rotate" Tag="&#xE7AD;" ToolTip="Rotate the phone screen (F10)"
+                                    CommandParameter="{Binding}" Content="{helpers:Text Rotate}" Tag="&#xE7AD;" ToolTip="{helpers:Text RotateTip}"
                                     Style="{StaticResource TileButton}" />
                             <Button Command="{Binding DataContext.ShowDesktopCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}" Content="Home" Tag="&#xE80F;" ToolTip="Go to the phone home screen (Home)"
+                                    CommandParameter="{Binding}" Content="{helpers:Text Home}" Tag="&#xE80F;" ToolTip="{helpers:Text HomeTip}"
                                     Style="{StaticResource TileButton}" />
                             <Button Command="{Binding DataContext.ToggleAlwaysOnTopCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}" Content="On top" Tag="&#xE840;" ToolTip="Keep the window above other windows (F12)">
+                                    CommandParameter="{Binding}" Content="{helpers:Text OnTop}" Tag="&#xE840;" ToolTip="{helpers:Text OnTopTip}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
                                         <Style.Triggers>
@@ -166,8 +171,8 @@
                                 </Button.Style>
                             </Button>
                             <Button Command="{Binding DataContext.ToggleGameModeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}" Content="Game mode" Tag="&#xE7FC;"
-                                    ToolTip="Lower resolution for less delay (F9). Restarts mirroring.">
+                                    CommandParameter="{Binding}" Content="{helpers:Text GameMode}" Tag="&#xE7FC;"
+                                    ToolTip="{helpers:Text GameModeTip}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
                                         <Style.Triggers>
@@ -192,7 +197,7 @@
                 <DataTemplate.Triggers>
                     <DataTrigger Binding="{Binding IsRemoteConnection}" Value="True">
                         <Setter TargetName="RemoveButton" Property="Visibility" Value="Visible" />
-                        <Setter TargetName="RemoveButton" Property="ToolTip" Value="Disconnect Wi-Fi and remove from the list" />
+                        <Setter TargetName="RemoveButton" Property="ToolTip" Value="{helpers:Text RemoveWifiTip}" />
                     </DataTrigger>
                     <DataTrigger Binding="{Binding Status}" Value="Mirroring">
                         <Setter TargetName="StatusDot" Property="Fill" Value="{StaticResource LiveBrush}" />
@@ -212,7 +217,7 @@
                         <Setter TargetName="StatusDot" Property="Stroke" Value="{StaticResource TextMutedBrush}" />
                         <Setter TargetName="WifiButton" Property="Visibility" Value="Collapsed" />
                         <Setter TargetName="RemoveButton" Property="Visibility" Value="Visible" />
-                        <Setter TargetName="MirrorButton" Property="Content" Value="Connect" />
+                        <Setter TargetName="MirrorButton" Property="Content" Value="{helpers:Text Connect}" />
                         <Setter TargetName="MirrorButton" Property="Style" Value="{StaticResource ActionButton}" />
                     </DataTrigger>
                     <!-- Telefon na kablu, którego nie ma: nie ma czego uruchomić. -->
@@ -252,7 +257,7 @@
                                Foreground="{StaticResource TextMutedBrush}" />
                 </StackPanel>
                 <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" Content="&#xE7E8;"
-                        ToolTip="Exit Dexa" AutomationProperties.Name="Exit Dexa"
+                        ToolTip="{helpers:Text ExitDexa}" AutomationProperties.Name="{helpers:Text ExitDexa}"
                         Command="{Binding ExitApplicationCommand}" />
             </Grid>
 
@@ -262,9 +267,9 @@
                                 Visibility="{Binding IsDeviceListEmpty, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="&#xE8EA;" FontFamily="{StaticResource IconFont}" FontSize="30" HorizontalAlignment="Center"
                                    Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock Text="Connect your phone" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                        <TextBlock Text="{helpers:Text EmptyTitle}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4" />
                         <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource TextMutedBrush}"
-                                   Text="Turn on USB debugging in the phone's developer options, plug it in with a cable and accept the prompt on its screen." />
+                                   Text="{helpers:Text EmptyHint}" />
                     </StackPanel>
                     <ItemsControl ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceCard}" Focusable="False" />
                 </StackPanel>
@@ -273,45 +278,55 @@
             <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,10,12,10">
                 <StackPanel>
                     <Grid Margin="0,0,0,7"
-                          ToolTip="PC: sound plays on the computer and the phone is muted.&#x0a;Phone: sound stays on the phone.&#x0a;Changing this restarts mirroring.">
-                        <TextBlock Style="{StaticResource SettingLabel}" Text="Sound" />
+                          ToolTip="{helpers:Text SoundTip}">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="{helpers:Text Sound}" />
                         <Border Style="{StaticResource SegmentWell}">
                             <UniformGrid Columns="2">
-                                <RadioButton Style="{StaticResource Segment}" Content="PC" IsChecked="{Binding IsAudioEnabled}" />
-                                <RadioButton Style="{StaticResource Segment}" Content="Phone"
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text SoundPc}" IsChecked="{Binding IsAudioEnabled}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text SoundPhone}"
                                              IsChecked="{Binding IsAudioEnabled, Converter={StaticResource InverseBooleanConverter}}" />
                             </UniformGrid>
                         </Border>
                     </Grid>
                     <Grid Margin="0,0,0,7"
-                          ToolTip="On: the phone screen stays on while mirroring.&#x0a;Off: the phone screen goes dark, you see the image only on the computer.&#x0a;Changing this restarts mirroring.">
-                        <TextBlock Style="{StaticResource SettingLabel}" Text="Phone screen" />
+                          ToolTip="{helpers:Text PhoneScreenTip}">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="{helpers:Text PhoneScreen}" />
                         <Border Style="{StaticResource SegmentWell}">
                             <UniformGrid Columns="2">
-                                <RadioButton Style="{StaticResource Segment}" Content="On" IsChecked="{Binding IsScreenOffEnabled}" />
-                                <RadioButton Style="{StaticResource Segment}" Content="Off"
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text ScreenOn}" IsChecked="{Binding IsScreenOffEnabled}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text ScreenOff}"
                                              IsChecked="{Binding IsScreenOffEnabled, Converter={StaticResource InverseBooleanConverter}}" />
                             </UniformGrid>
                         </Border>
                     </Grid>
                     <Grid Margin="0,0,0,7"
-                          ToolTip="Virtual: you type from the computer, the phone still shows its on-screen keyboard.&#x0a;Physical: the phone sees the computer keyboard as a real one (no on-screen keyboard, gamepad supported).&#x0a;Changing this restarts mirroring.">
-                        <TextBlock Style="{StaticResource SettingLabel}" Text="Keyboard" />
+                          ToolTip="{helpers:Text KeyboardTip}">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="{helpers:Text Keyboard}" />
                         <Border Style="{StaticResource SegmentWell}">
                             <UniformGrid Columns="2">
-                                <RadioButton Style="{StaticResource Segment}" Content="Virtual" IsChecked="{Binding IsKeyboardEnabled}" />
-                                <RadioButton Style="{StaticResource Segment}" Content="Physical"
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text KeyboardVirtual}" IsChecked="{Binding IsKeyboardEnabled}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text KeyboardPhysical}"
                                              IsChecked="{Binding IsKeyboardEnabled, Converter={StaticResource InverseBooleanConverter}}" />
                             </UniformGrid>
                         </Border>
                     </Grid>
-                    <Grid ToolTip="Locked: the window keeps the proportions of the phone screen.&#x0a;Free: resize the window freely, the phone rotates to match its shape.&#x0a;Changing this restarts mirroring.">
-                        <TextBlock Style="{StaticResource SettingLabel}" Text="Window shape" />
+                    <Grid Margin="0,0,0,7" ToolTip="{helpers:Text WindowShapeTip}">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="{helpers:Text WindowShape}" />
                         <Border Style="{StaticResource SegmentWell}">
                             <UniformGrid Columns="2">
-                                <RadioButton Style="{StaticResource Segment}" Content="Locked"
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text ShapeLocked}"
                                              IsChecked="{Binding IsAspectRatioUnlocked, Converter={StaticResource InverseBooleanConverter}}" />
-                                <RadioButton Style="{StaticResource Segment}" Content="Free" IsChecked="{Binding IsAspectRatioUnlocked}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{helpers:Text ShapeFree}" IsChecked="{Binding IsAspectRatioUnlocked}" />
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                    <Grid>
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="{helpers:Text Language}" />
+                        <Border Style="{StaticResource SegmentWell}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Style="{StaticResource Segment}" Content="English"
+                                             IsChecked="{Binding IsPolish, Converter={StaticResource InverseBooleanConverter}}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Polski" IsChecked="{Binding IsPolish}" />
                             </UniformGrid>
                         </Border>
                     </Grid>
@@ -323,8 +338,8 @@
                 <Grid>
                     <TextBlock Text="{Binding UpdateText}" FontSize="12" VerticalAlignment="Center"
                                Foreground="{StaticResource TextMutedBrush}" />
-                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Content="Restart and update"
-                            ToolTip="The new version is already downloaded. Dexa will restart to install it."
+                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Content="{helpers:Text UpdateNow}"
+                            ToolTip="{helpers:Text UpdateTip}"
                             Command="{Binding ApplyUpdateCommand}" />
                 </Grid>
             </Border>

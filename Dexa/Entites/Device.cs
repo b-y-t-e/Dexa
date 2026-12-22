@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using Dexa.Helpers;
 
 namespace Else.PhoneMirror.ViewModels;
 
@@ -175,10 +176,10 @@ public class Device : INotifyPropertyChanged
     {
         get
         {
-            if (!IsRecording) return "Record";
-            if (_recordingStartedAt is not { } startedAt) return "Starting…";
+            if (!IsRecording) return Texts.Get("Record");
+            if (_recordingStartedAt is not { } startedAt) return Texts.Get("RecordStarting");
             var elapsed = DateTime.UtcNow - startedAt;
-            return "Recording " + elapsed.ToString(elapsed.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
+            return Texts.Get("Recording", elapsed.ToString(elapsed.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss"));
         }
     }
 
@@ -200,13 +201,19 @@ public class Device : INotifyPropertyChanged
     [JsonIgnore]
     public string StatusText => Status switch
     {
-        DeviceStatus.Mirroring => $"Mirroring · {ConnectionName}",
-        DeviceStatus.Failed => "Couldn't start, check the phone",
-        DeviceStatus.Offline when IsRemoteConnection => $"Offline · {ConnectionName}",
-        DeviceStatus.Offline when IsUnauthorized => "Allow USB debugging on the phone",
-        DeviceStatus.Offline => "Offline · connect with USB",
-        _ => $"Ready · {ConnectionName}"
+        DeviceStatus.Mirroring => Texts.Get("StatusMirroring", ConnectionName),
+        DeviceStatus.Failed => Texts.Get("StatusFailed"),
+        DeviceStatus.Offline when IsRemoteConnection => Texts.Get("StatusOffline", ConnectionName),
+        DeviceStatus.Offline when IsUnauthorized => Texts.Get("StatusUnauthorized"),
+        DeviceStatus.Offline => Texts.Get("StatusOfflineUsb"),
+        _ => Texts.Get("StatusReady", ConnectionName)
     };
+
+    public void RefreshLanguage()
+    {
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(RecordingText));
+    }
 
     private string ConnectionName => IsRemoteConnection ? "Wi-Fi" : "USB";
 
