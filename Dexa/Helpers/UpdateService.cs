@@ -44,6 +44,7 @@ public sealed class UpdateService : IDisposable
 
     public event Action? UpdateAvailable;
     public bool HasUpdate => _pendingUpdate != null;
+    public string? CurrentVersion => Manager?.CurrentVersion?.ToString();
     public string? NewVersion => _pendingUpdate?.TargetFullRelease.Version.ToString();
 
     public UpdateService()

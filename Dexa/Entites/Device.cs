@@ -1,9 +1,17 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Else.PhoneMirror.ViewModels;
+
+public enum DeviceStatus
+{
+    Ready,
+    Mirroring,
+    Offline,
+    Failed
+}
 
 public class Device : INotifyPropertyChanged
 {
@@ -120,7 +128,12 @@ public class Device : INotifyPropertyChanged
     public bool IsRecording
     {
         get => _isRecording;
-        set => SetProperty(ref _isRecording, value);
+        set
+        {
+            if (!SetProperty(ref _isRecording, value)) return;
+            _recordingStartedAt = null;
+            RefreshRecordingText();
+        }
     }
 
     private bool _isAlwaysOnTop;
@@ -130,6 +143,74 @@ public class Device : INotifyPropertyChanged
         get => _isAlwaysOnTop;
         set => SetProperty(ref _isAlwaysOnTop, value);
     }
+
+    private bool _hasStartFailed;
+    [JsonIgnore]
+    public bool HasStartFailed
+    {
+        get => _hasStartFailed;
+        set => SetProperty(ref _hasStartFailed, value);
+    }
+
+    private bool _isUnauthorized;
+    [JsonIgnore]
+    public bool IsUnauthorized
+    {
+        get => _isUnauthorized;
+        set => SetProperty(ref _isUnauthorized, value);
+    }
+
+    private bool _isRemovalPending;
+    [JsonIgnore]
+    public bool IsRemovalPending
+    {
+        get => _isRemovalPending;
+        set => SetProperty(ref _isRemovalPending, value);
+    }
+
+    private DateTime? _recordingStartedAt;
+
+    [JsonIgnore]
+    public string RecordingText
+    {
+        get
+        {
+            if (!IsRecording) return "Record";
+            if (_recordingStartedAt is not { } startedAt) return "Starting…";
+            var elapsed = DateTime.UtcNow - startedAt;
+            return "Recording " + elapsed.ToString(elapsed.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
+        }
+    }
+
+    [JsonIgnore]
+    public string DisplayName => FriendlyName?.Replace(WifiNameSuffix, "") ?? Name;
+
+    [JsonIgnore]
+    public DeviceStatus Status
+    {
+        get
+        {
+            if (IsRunning) return DeviceStatus.Mirroring;
+            if (!IsAvailable && !IsRemoteConnection) return DeviceStatus.Offline;
+            if (HasStartFailed) return DeviceStatus.Failed;
+            return IsAvailable ? DeviceStatus.Ready : DeviceStatus.Offline;
+        }
+    }
+
+    [JsonIgnore]
+    public string StatusText => Status switch
+    {
+        DeviceStatus.Mirroring => $"Mirroring · {ConnectionName}",
+        DeviceStatus.Failed => "Couldn't start, check the phone",
+        DeviceStatus.Offline when IsRemoteConnection => $"Offline · {ConnectionName}",
+        DeviceStatus.Offline when IsUnauthorized => "Allow USB debugging on the phone",
+        DeviceStatus.Offline => "Offline · connect with USB",
+        _ => $"Ready · {ConnectionName}"
+    };
+
+    private string ConnectionName => IsRemoteConnection ? "Wi-Fi" : "USB";
+
+    public const string WifiNameSuffix = " ⫽ WiFi";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -153,6 +234,18 @@ public class Device : INotifyPropertyChanged
 
         field = value;
         OnPropertyChanged(propertyName);
+
+        if (propertyName is nameof(IsRunning) or nameof(IsAvailable) or nameof(IsRemoteConnection)
+            or nameof(HasStartFailed) or nameof(IsUnauthorized))
+        {
+            OnPropertyChanged(nameof(Status));
+            OnPropertyChanged(nameof(StatusText));
+        }
+        else if (propertyName is nameof(FriendlyName))
+        {
+            OnPropertyChanged(nameof(DisplayName));
+        }
+
         return true;
     }
 
@@ -163,11 +256,12 @@ public class Device : INotifyPropertyChanged
             Name = device.Name,
             HardwareName = device.HardwareName,
             IsAvailable = true,
-            IsRunning = !device.IsEmulator,
+            IsRunning = !device.IsEmulator && !device.IsUnauthorized,
             IsEmulator = device.IsEmulator,
             IsNetworkVisible = device.IsNetworkVisible,
             IsRemoteConnection = device.IsRemoteConnection,
             CanBeRemoteConnected = device.CanBeRemoteConnected,
+            IsUnauthorized = device.IsUnauthorized,
             FriendlyName = device.FriendlyName,
             IpAddress = device.IpAddress,
             LastUsage = DateTime.UtcNow
@@ -193,6 +287,7 @@ public class Device : INotifyPropertyChanged
 
         IsRemoteConnection = updatedDevice.IsRemoteConnection;
         CanBeRemoteConnected = updatedDevice.CanBeRemoteConnected;
+        IsUnauthorized = updatedDevice.IsUnauthorized;
         IsEmulator = updatedDevice.IsEmulator;
         IsNetworkVisible = updatedDevice.IsNetworkVisible;
 
@@ -211,8 +306,17 @@ public class Device : INotifyPropertyChanged
         DeviceMedia.MediaPaused = isMediaPlaying ? DateTime.UtcNow : null;
     }
 
+    public void MarkRecordingStarted()
+    {
+        _recordingStartedAt = DateTime.UtcNow;
+        RefreshRecordingText();
+    }
+
+    public void RefreshRecordingText() => OnPropertyChanged(nameof(RecordingText));
+
     public void Enable()
     {
+        this.HasStartFailed = false;
         this.IsRunning = true;
     }
 

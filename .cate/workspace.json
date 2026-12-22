@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "name": "D:\\work\\sources\\Dexa-rework",
+  "color": "",
+  "dockState": {
+    "zones": {
+      "left": {
+        "position": "left",
+        "visible": false,
+        "size": 260,
+        "layout": null
+      },
+      "right": {
+        "position": "right",
+        "visible": false,
+        "size": 260,
+        "layout": null
+      },
+      "bottom": {
+        "position": "bottom",
+        "visible": false,
+        "size": 240,
+        "layout": null
+      },
+      "center": {
+        "position": "center",
+        "visible": true,
+        "size": 0,
+        "layout": {
+          "type": "tabs",
+          "id": "8635f4b0-ab99-467b-bed2-6074db623df6",
+          "panelIds": [
+            "5e82819d-933f-4a2d-af6c-be2f21b64f11"
+          ],
+          "activeIndex": 0
+        }
+      }
+    },
+    "locations": {
+      "5e82819d-933f-4a2d-af6c-be2f21b64f11": {
+        "type": "dock",
+        "zone": "center",
+        "stackId": "8635f4b0-ab99-467b-bed2-6074db623df6"
+      }
+    }
+  },
+  "panels": {
+    "5e82819d-933f-4a2d-af6c-be2f21b64f11": {
+      "type": "canvas",
+      "title": "Canvas"
+    }
+  },
+  "canvases": {
+    "5e82819d-933f-4a2d-af6c-be2f21b64f11": {
+      "id": "5e82819d-933f-4a2d-af6c-be2f21b64f11",
+      "canvasNodes": {},
+      "zoomLevel": 1,
+      "viewportOffset": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  }
+}

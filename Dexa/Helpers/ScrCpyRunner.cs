@@ -13,14 +13,20 @@ public class ScrCpyRunner : IDisposable
     private IntPtr _scrCpyHwnd;
     private int _restartPending;
     private int _restartRequested;
+    private readonly ManualResetEventSlim _stopSignal = new();
+    private readonly object _processLock = new();
     private string? _recordFile;
     private Stopwatch? _stopwatch;
     private int _reconnectAttempts;
 
     private const int ScrcpyExitDisconnected = 2;
     private const int MaxReconnectAttempts = 6;
+    private const int MaxRecordingSaveMilliseconds = 99999;
 
     public bool IsRunning { get; private set; }
+    public bool IsFinished => !IsRunning || IsStopRequested;
+    private bool IsStopRequested => _stopSignal.IsSet;
+    private bool HasOwnRecording => _recordFile != null;
     public Device Device { get; }
 
     public ScrCpyRunner(Device device)
@@ -122,9 +128,9 @@ public class ScrCpyRunner : IDisposable
     {
         if (Interlocked.CompareExchange(ref _restartPending, 1, 0) != 0)
             return;
-        Task.Run(() =>
+        PendingClosings.Run(() =>
         {
-            try { RestartScrcpy(forceKill: true); }
+            try { RestartProcess(); }
             finally
             {
                 Interlocked.Exchange(ref _restartPending, 0);
@@ -132,11 +138,11 @@ public class ScrCpyRunner : IDisposable
         });
     }
 
-    // forceKill: false — zamyka okno i czeka na wyjście, żeby scrcpy domknęło plik nagrania
-    private void RestartScrcpy(bool forceKill)
+    // Zamyka okno i czeka na wyjście, żeby scrcpy domknęło plik nagrania
+    private void RestartWithCurrentRecording()
     {
         Interlocked.Exchange(ref _restartRequested, 1);
-        DisposeProcess(clearRecording: false, forceKill: forceKill);
+        DisposeProcess(clearRecording: false, forceKill: false);
     }
 
     public void ToggleRecording()
@@ -145,7 +151,7 @@ public class ScrCpyRunner : IDisposable
         {
             this._recordFile = null;
             Device.IsRecording = false;
-            Task.Run(() => RestartScrcpy(forceKill: false));
+            PendingClosings.Run(RestartWithCurrentRecording);
         }
         else
         {
@@ -166,13 +172,16 @@ public class ScrCpyRunner : IDisposable
 
                 this._recordFile = saveFileDialog.FileName;
                 Device.IsRecording = true;
-                Task.Run(() => RestartScrcpy(forceKill: false));
+                PendingClosings.Run(RestartWithCurrentRecording);
             });
         }
     }
 
+    // Device jest wspólne z runnerem, który mógł już przejąć telefon i sam nagrywać
     private void StopRecording()
     {
+        if (!HasOwnRecording)
+            return;
         this._recordFile = null;
         Device.IsRecording = false;
     }
@@ -232,7 +241,7 @@ public class ScrCpyRunner : IDisposable
             var maxRetries = 5;
             var retryCount = 0;
 
-            while (IsRunning)
+            while (IsRunning && !IsStopRequested)
             {
                 if (Device?.IsRunning != true)
                 {
@@ -246,8 +255,12 @@ public class ScrCpyRunner : IDisposable
                     // Nowy proces i tak startuje z aktualnymi ustawieniami — zaległe żądanie restartu
                     // przejęłoby późniejsze zamknięcie okna przez użytkownika
                     Interlocked.Exchange(ref _restartRequested, 0);
-                    if (!StartNewScrcpyProcess())
+                    var isStarted = false;
+                    PendingClosings.RunAndWait(() => isStarted = StartNewScrcpyProcess());
+                    if (!isStarted)
                     {
+                        if (!IsStopRequested && _restartRequested == 0)
+                            Device.HasStartFailed = true;
                         retryCount++;
                         if (maxRetries == retryCount)
                         {
@@ -259,6 +272,9 @@ public class ScrCpyRunner : IDisposable
                     {
                         retryCount = 0;
                         _reconnectAttempts = 0;
+                        Device.HasStartFailed = false;
+                        if (HasOwnRecording)
+                            Device.MarkRecordingStarted();
                     }
 
                     ZmieńIkonęProcesu();
@@ -271,7 +287,7 @@ public class ScrCpyRunner : IDisposable
                     // Odczytaj exit code zanim proces zostanie zdisposowany
                     var exitCode = (_scrCpyProcess?.HasExited == true) ? _scrCpyProcess.ExitCode : -1;
 
-                    if (!IsRunning)
+                    if (IsFinished)
                         break;
 
                     // Restart zlecony przez Dexa (nagrywanie, tryb gamingowy) — nie wyłączaj urządzenia
@@ -291,6 +307,8 @@ public class ScrCpyRunner : IDisposable
                             break;
                         }
                         LogMessage($"Auto-reconnect: próba {_reconnectAttempts}/{MaxReconnectAttempts}");
+                        // Ponowny start z tą samą ścieżką nadpisałby zapisane już nagranie
+                        StopRecording();
                         PrepareReconnect();
                         DisposeProcess(clearRecording: false, forceKill: true);
                         continue;
@@ -330,9 +348,9 @@ public class ScrCpyRunner : IDisposable
     {
         var backoffSeconds = Math.Min(_reconnectAttempts, 4);
         LogMessage($"Auto-reconnect: oczekiwanie {backoffSeconds}s przed ponownym połączeniem");
-        Thread.Sleep(TimeSpan.FromSeconds(backoffSeconds));
+        var isStopped = _stopSignal.Wait(TimeSpan.FromSeconds(backoffSeconds));
 
-        if (!Device.IsRemoteConnection)
+        if (isStopped || !Device.IsRemoteConnection)
             return;
 
         // WiFi: odśwież połączenie adb przed ponownym startem scrcpy
@@ -349,7 +367,8 @@ public class ScrCpyRunner : IDisposable
                 LogMessage($"Auto-reconnect: urządzenie {Device.Name} ponownie online");
                 return;
             }
-            Thread.Sleep(500);
+            if (_stopSignal.Wait(500))
+                return;
         }
         LogMessage($"Auto-reconnect: urządzenie {Device.Name} niedostępne po 10s, próba startu scrcpy mimo to");
     }
@@ -378,6 +397,10 @@ public class ScrCpyRunner : IDisposable
 
     private bool StartNewScrcpyProcess()
     {
+        // Wyjście z Dexy mogło już sprawdzić, na co czekać — po zatrzymaniu nie wolno nic uruchomić
+        if (IsStopRequested)
+            return false;
+
         LogMessage("Uruchamianie procesu scrcpy");
         CreateScrCpyIcon();
         var startInfo = CreateProcessStartInfo();
@@ -454,7 +477,8 @@ public class ScrCpyRunner : IDisposable
         var stopwatch = Stopwatch.StartNew();
         const int maxWaitTimeSeconds = 30;
 
-        while (_scrCpyHwnd == IntPtr.Zero &&
+        while (!IsStopRequested &&
+               _scrCpyHwnd == IntPtr.Zero &&
                _scrCpyProcess?.HasExited == false &&
                stopwatch.Elapsed < TimeSpan.FromSeconds(maxWaitTimeSeconds))
         {
@@ -513,7 +537,7 @@ public class ScrCpyRunner : IDisposable
 
             if (_scrCpyProcess == null ||
                 _scrCpyProcess.HasExited ||
-                !IsRunning)
+                IsFinished)
             {
                 LogMessage("Proces scrcpy zakończył działanie");
                 break;
@@ -526,16 +550,21 @@ public class ScrCpyRunner : IDisposable
         }
     }
 
-    private void DisposeProcess(bool clearRecording = true, bool forceKill = true)
+    // Kto przejmie proces, ten go zamyka — także wątek runnera, na który wyjście z Dexy musi poczekać
+    private void DisposeProcess(bool clearRecording = true, bool forceKill = true) =>
+        PendingClosings.RunAndWait(() => CloseCurrentProcess(clearRecording, forceKill));
+
+    private void CloseCurrentProcess(bool clearRecording, bool forceKill)
     {
-        var (scrCpyHwnd, scrCpyProcess) = RemoveReferencesToProcess();
+        var (scrCpyHwnd, scrCpyProcess, hadRecording) = TakeOverProcess(clearRecording);
+        if (clearRecording && hadRecording)
+            Device.IsRecording = false;
         SaveWindowPosition(scrCpyHwnd);
         DeviceRepository.UpdateRunData(Device);
-        if (clearRecording)
-            StopRecording();
         AudioPause(scrCpyProcess);
         UnregisterWindowFromKeyboardEvents(scrCpyHwnd);
-        CloseScrcpyProcess(scrCpyProcess, forceKill);
+        // W trakcie nagrywania scrcpy musi samo domknąć plik, zabicie procesu by go uszkodziło
+        CloseScrcpyProcess(scrCpyProcess, forceKill && !hadRecording);
     }
 
     private void SaveWindowPosition(IntPtr hwnd)
@@ -555,13 +584,19 @@ public class ScrCpyRunner : IDisposable
         LogMessage($"Zapis pozycji okna: {windowInfo.Bounds.Width}x{windowInfo.Bounds.Height} @ {windowInfo.Bounds.X},{windowInfo.Bounds.Y}");
     }
 
-    private (IntPtr scrCpyHwnd, Process? scrCpyProcess) RemoveReferencesToProcess()
+    // Zamykać mogą naraz dwa wątki — ten, który przejmie proces, musi wiedzieć, że trwało w nim nagrywanie
+    private (IntPtr scrCpyHwnd, Process? scrCpyProcess, bool hadRecording) TakeOverProcess(bool clearRecording)
     {
-        var scrCpyHwnd = _scrCpyHwnd;
-        var scrCpyProcess = _scrCpyProcess;
-        _scrCpyHwnd = IntPtr.Zero;
-        _scrCpyProcess = null;
-        return (scrCpyHwnd, scrCpyProcess);
+        lock (_processLock)
+        {
+            var takenOver = (_scrCpyHwnd, _scrCpyProcess, HasOwnRecording);
+            // Brak procesu pozwala wątkowi runnera uruchomić nowy — nie może on dostać ścieżki domykanego nagrania
+            if (clearRecording)
+                _recordFile = null;
+            _scrCpyHwnd = IntPtr.Zero;
+            _scrCpyProcess = null;
+            return takenOver;
+        }
     }
 
     private void AudioPause(Process? scrCpyProcess)
@@ -594,7 +629,7 @@ public class ScrCpyRunner : IDisposable
             KeyboardInterceptorWinForms.RemoveWindowHandle(scrCpyHwnd);
     }
 
-    private void CloseScrcpyProcess(Process? _scrCpyProcess, Boolean waitForExit = true)
+    private void CloseScrcpyProcess(Process? _scrCpyProcess, bool forceKill)
     {
         if (_scrCpyProcess == null)
             return;
@@ -603,11 +638,12 @@ public class ScrCpyRunner : IDisposable
 
         try
         {
-            CloseMainWindow(_scrCpyProcess);
-            if (waitForExit)
+            var isCloseRequested = _scrCpyProcess.CloseMainWindow();
+            // Bez okna nie ma komu wysłać zamknięcia, a scrcpy nie dostało jeszcze obrazu, więc nic nie nagrało
+            if (forceKill || !isCloseRequested)
                 EnsureProcessTerminated(_scrCpyProcess);
             else
-                WaitProcessTerminated(_scrCpyProcess);
+                WaitUntilRecordingIsSaved(_scrCpyProcess);
         }
         catch (Exception ex)
         {
@@ -620,11 +656,6 @@ public class ScrCpyRunner : IDisposable
         }
     }
 
-    private void CloseMainWindow(Process _scrCpyProcess)
-    {
-        _scrCpyProcess.CloseMainWindow();
-    }
-
     private void EnsureProcessTerminated(Process _scrCpyProcess)
     {
         if (!_scrCpyProcess.HasExited)
@@ -633,12 +664,14 @@ public class ScrCpyRunner : IDisposable
             _scrCpyProcess.WaitForExit2(200);
         }
     }
-    private void WaitProcessTerminated(Process _scrCpyProcess)
+
+    private void WaitUntilRecordingIsSaved(Process _scrCpyProcess)
     {
-        if (!_scrCpyProcess.HasExited)
-        {
-            _scrCpyProcess.WaitForExit2(99999);
-        }
+        if (_scrCpyProcess.WaitForExit2(MaxRecordingSaveMilliseconds))
+            return;
+
+        LogMessage("scrcpy nie zamknęło się w wyznaczonym czasie, zabijam proces");
+        EnsureProcessTerminated(_scrCpyProcess);
     }
 
     private void LogMessage(string message)
@@ -652,10 +685,26 @@ public class ScrCpyRunner : IDisposable
         DisposeProcess();
     }
 
+    public void StopMirroring()
+    {
+        RequestStop();
+        PendingClosings.Run(() => DisposeProcess());
+    }
+
+    // Od razu wyłącza urządzenie; ponowne wywołanie nie może wyłączyć go drugi raz,
+    // bo w międzyczasie mógł je przejąć nowy runner
+    private void RequestStop()
+    {
+        if (IsStopRequested)
+            return;
+        _stopSignal.Set();
+        Stop();
+    }
+
     public void Dispose()
     {
+        RequestStop();
         DisposeProcess();
-        Stop();
         KeyboardInterceptorWinForms.KeyboardEvent -= OnKeyboardEvent;
     }
 }

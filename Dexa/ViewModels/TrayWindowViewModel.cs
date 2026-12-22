@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
 using System.ComponentModel;
+using System.Windows.Threading;
 using System.Runtime.CompilerServices;
 using GalaSoft.MvvmLight.Command;
 using Dexa.Views;
@@ -31,14 +32,6 @@ namespace Dexa.ViewModels
             }
         }
 
-        private Device? _selectedDevice;
-
-        public Device? SelectedDevice
-        {
-            get => _selectedDevice;
-            set => SetProperty(ref _selectedDevice, value);
-        }
-
         private bool _isDeviceListEmpty;
 
         public bool IsDeviceListEmpty
@@ -51,7 +44,11 @@ namespace Dexa.ViewModels
         private readonly UpdateService _updateService;
 
         public bool HasUpdate => _updateService.HasUpdate;
-        public string UpdateButtonText => $"UPDATE TO v{_updateService.NewVersion}";
+        public string UpdateText => $"Version {_updateService.NewVersion} is ready";
+        public string? CurrentVersion => _updateService.CurrentVersion;
+
+        // Odświeża licznik nagrywania i listę telefonów, dopóki okno jest otwarte.
+        private readonly DispatcherTimer _liveRefresh = new() { Interval = TimeSpan.FromSeconds(1) };
 
         private bool _isKeyboardEnabled;
         public bool IsKeyboardEnabled
@@ -59,9 +56,9 @@ namespace Dexa.ViewModels
             get => _isKeyboardEnabled;
             set
             {
-                SetProperty(ref _isKeyboardEnabled, value);
+                if (!SetProperty(ref _isKeyboardEnabled, value)) return;
                 _settings.IsKeyboardEnabled = value;
-                _settings.Save();
+                ApplySettings();
             }
         }
 
@@ -71,9 +68,9 @@ namespace Dexa.ViewModels
             get => _isScreenOffEnabled;
             set
             {
-                SetProperty(ref _isScreenOffEnabled, value);
+                if (!SetProperty(ref _isScreenOffEnabled, value)) return;
                 _settings.IsScreenOffEnabled = value;
-                _settings.Save();
+                ApplySettings();
             }
         }
 
@@ -83,9 +80,9 @@ namespace Dexa.ViewModels
             get => _isAspectRatioUnlocked;
             set
             {
-                SetProperty(ref _isAspectRatioUnlocked, value);
+                if (!SetProperty(ref _isAspectRatioUnlocked, value)) return;
                 _settings.IsAspectRatioUnlocked = value;
-                _settings.Save();
+                ApplySettings();
             }
         }
 
@@ -95,10 +92,16 @@ namespace Dexa.ViewModels
             get => _isAudioEnabled;
             set
             {
-                SetProperty(ref _isAudioEnabled, value);
+                if (!SetProperty(ref _isAudioEnabled, value)) return;
                 _settings.IsAudioEnabled = value;
-                _settings.Save();
+                ApplySettings();
             }
+        }
+
+        private void ApplySettings()
+        {
+            _settings.Save();
+            ScrCpyRunners.RestartAll();
         }
 
         public TrayWindowViewModel(UpdateService updateService)
@@ -107,7 +110,7 @@ namespace Dexa.ViewModels
             _updateService.UpdateAvailable += () =>
             {
                 OnPropertyChanged(nameof(HasUpdate));
-                OnPropertyChanged(nameof(UpdateButtonText));
+                OnPropertyChanged(nameof(UpdateText));
             };
 
             _settings = AppSettings.Load();
@@ -116,7 +119,9 @@ namespace Dexa.ViewModels
             _isAspectRatioUnlocked = _settings.IsAspectRatioUnlocked;
             _isAudioEnabled = _settings.IsAudioEnabled;
 
-            _devices = new ObservableCollection<Device>(DeviceRepository.GetDevices());
+            _liveRefresh.Tick += (_, _) => OnLiveRefresh();
+
+            _devices = new ObservableCollection<Device>(LoadDevices());
             _devices.CollectionChanged += Devices_CollectionChanged;
             IsDeviceListEmpty = _devices.Count == 0;
 
@@ -125,11 +130,10 @@ namespace Dexa.ViewModels
             ApplyUpdateCommand = new RelayCommand(_updateService.ApplyUpdate);
             TurnOnDeviceCommand = new RelayCommand<Device>(TurnOnDevice);
             ConnectWirelessCommand = new RelayCommand<Device>(ConnectWireless);
-            DisconnectWirelessCommand = new RelayCommand<Device>(DisconnectWireless);
-            ToggleKeyboardCommand = new RelayCommand(ToggleKeyboard);
-            ToggleScreenCommand = new RelayCommand(ToggleScreen);
-            ToggleAspectRatioCommand = new RelayCommand(ToggleAspectRatio);
-            ToggleAudioCommand = new RelayCommand(ToggleAudio);
+            TurnOffDeviceCommand = new RelayCommand<Device>(d => ScrCpyRunners.TurnOff(d));
+            AskRemoveDeviceCommand = new RelayCommand<Device>(d => d.IsRemovalPending = true);
+            CancelRemoveDeviceCommand = new RelayCommand<Device>(d => d.IsRemovalPending = false);
+            RemoveDeviceCommand = new RelayCommand<Device>(RemoveDevice);
             ToggleFullscreenCommand = new RelayCommand<Device>(d => ScrCpyRunners.ToggleFullscreen(d));
             ToggleGameModeCommand = new RelayCommand<Device>(d => ScrCpyRunners.ToggleGameMode(d));
             ToggleRecordingCommand = new RelayCommand<Device>(d => ScrCpyRunners.ToggleRecording(d));
@@ -145,7 +149,29 @@ namespace Dexa.ViewModels
 
         private void RefreshDevices()
         {
-            Devices = new ObservableCollection<Device>(DeviceRepository.GetDevices());
+            var devices = LoadDevices();
+            foreach (var device in devices)
+                device.IsRemovalPending = false;
+            Devices = new ObservableCollection<Device>(devices);
+        }
+
+        private static List<Device> LoadDevices() => DeviceRepository.GetDevices()
+            .OrderByDescending(d => d.IsRunning)
+            .ThenByDescending(d => d.IsAvailable)
+            .ThenByDescending(d => d.LastUsage)
+            .ToList();
+
+        public void SetLiveRefresh(bool enabled) => _liveRefresh.IsEnabled = enabled;
+
+        private void OnLiveRefresh()
+        {
+            foreach (var device in Devices.Where(d => d.IsRecording))
+                device.RefreshRecordingText();
+
+            // Kolejność zmieniamy tylko, gdy doszedł lub zniknął telefon — inaczej karty uciekałyby spod kursora.
+            var devices = LoadDevices();
+            if (!devices.ToHashSet().SetEquals(Devices))
+                Devices = new ObservableCollection<Device>(devices);
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -166,10 +192,6 @@ namespace Dexa.ViewModels
         }
 
         public RelayCommand RefreshDevicesCommand { get; private set; }
-        public RelayCommand ToggleKeyboardCommand { get; private set; }
-        public RelayCommand ToggleScreenCommand { get; private set; }
-        public RelayCommand ToggleAspectRatioCommand { get; private set; }
-        public RelayCommand ToggleAudioCommand { get; private set; }
         public RelayCommand ExitApplicationCommand { get; private set; }
         public RelayCommand ApplyUpdateCommand { get; private set; }
 
@@ -178,31 +200,8 @@ namespace Dexa.ViewModels
             System.Windows.Application.Current.Shutdown();
         }
 
-        private void ToggleKeyboard()
-        {
-            IsKeyboardEnabled = !IsKeyboardEnabled;
-            ScrCpyRunners.RestartAll();
-        }
-
-        private void ToggleScreen()
-        {
-            IsScreenOffEnabled = !IsScreenOffEnabled;
-            ScrCpyRunners.RestartAll();
-        }
-
-        private void ToggleAspectRatio()
-        {
-            IsAspectRatioUnlocked = !IsAspectRatioUnlocked;
-            ScrCpyRunners.RestartAll();
-        }
-
-        private void ToggleAudio()
-        {
-            IsAudioEnabled = !IsAudioEnabled;
-            ScrCpyRunners.RestartAll();
-        }
-
         public RelayCommand<Device> TurnOnDeviceCommand { get; private set; }
+        public RelayCommand<Device> TurnOffDeviceCommand { get; private set; }
         public RelayCommand<Device> ToggleFullscreenCommand { get; private set; }
         public RelayCommand<Device> ToggleGameModeCommand { get; private set; }
         public RelayCommand<Device> ToggleRecordingCommand { get; private set; }
@@ -214,11 +213,15 @@ namespace Dexa.ViewModels
         {
             if (device == null) return;
 
-            if (device.IsRemoteConnection)
-                ScrCpy.ConnectWirelessTo(device.Name, device.IpAddress);
-
-            ScrCpyRunners.TurnOn(device);
             HideTrayWindow();
+            // W tle: adb connect do niedostępnego telefonu potrafi trwać kilkanaście sekund
+            Task.Run(() =>
+            {
+                if (device.IsRemoteConnection)
+                    ScrCpy.ConnectWirelessTo(device.Name, device.IpAddress);
+
+                ScrCpyRunners.TurnOn(device);
+            });
         }
 
         public RelayCommand<Device> ConnectWirelessCommand { get; private set; }
@@ -233,17 +236,22 @@ namespace Dexa.ViewModels
             }
         }
 
-        public RelayCommand<Device> DisconnectWirelessCommand { get; private set; }
+        public RelayCommand<Device> AskRemoveDeviceCommand { get; private set; }
+        public RelayCommand<Device> CancelRemoveDeviceCommand { get; private set; }
+        public RelayCommand<Device> RemoveDeviceCommand { get; private set; }
 
-        private void DisconnectWireless(Device device)
+        private void RemoveDevice(Device device)
         {
-            HideTrayWindow();
-            if (device != null && !string.IsNullOrEmpty(device.Name))
-            {
+            if (device == null || string.IsNullOrEmpty(device.Name)) return;
+
+            // Działający mirroring po rozłączeniu sam połączyłby telefon ponownie
+            ScrCpyRunners.TurnOff(device);
+
+            if (device.IsRemoteConnection)
                 ScrCpy.DisconnectWireless(device.Name);
-                DeviceRepository.Remove(device.Name);
-                Devices = new ObservableCollection<Device>(DeviceRepository.GetDevices());
-            }
+
+            DeviceRepository.Remove(device.Name);
+            RefreshDevices();
         }
 
         private static void HideTrayWindow()

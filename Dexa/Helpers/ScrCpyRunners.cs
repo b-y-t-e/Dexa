@@ -1,3 +1,4 @@
+using Dexa.Helpers;
 using Else.PhoneMirror.Repositories;
 using Else.PhoneMirror.ViewModels;
 
@@ -66,6 +67,8 @@ public static class ScrCpyRunners
 
         foreach (var r in runners)
             r.Dispose();
+
+        PendingClosings.WaitForAll();
     }
 
     public static void RestartAll()
@@ -75,13 +78,21 @@ public static class ScrCpyRunners
             runners = _deviceRunners.ToList();
 
         foreach (var r in runners)
-            r.RestartProcess();
+            PendingClosings.Run(r.RestartProcess);
     }
 
     public static void TurnOn(Device device)
     {
         lock (_lock)
         {
+            // Zakończony runner czeka na sprzątnięcie w Apply — nie może blokować ponownego startu.
+            // Dispose wyłącza urządzenie, więc musi być przed Enable.
+            foreach (var finished in _deviceRunners.Where(r => r.Device.Name == device.Name && r.IsFinished).ToList())
+            {
+                _deviceRunners.Remove(finished);
+                finished.Dispose();
+            }
+
             if (_deviceRunners.Any(r => r.Device.Name == device.Name))
                 return;
 
@@ -90,6 +101,8 @@ public static class ScrCpyRunners
             _deviceRunners.Add(new ScrCpyRunner(device));
         }
     }
+
+    public static void TurnOff(Device device) => GetRunner(device)?.StopMirroring();
 
     public static ScrCpyRunner? GetRunner(Device device)
     {

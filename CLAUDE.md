@@ -37,7 +37,7 @@ pod ścieżką instalacji MSYS2 zamiast obok `scrcpy.exe`.
 - `.github/workflows/release.yml` — na tagu: `dotnet publish` → `vpk pack --packId Dexa` → GitHub Release
   (`Dexa-win-Setup.exe`, `*-full.nupkg`, `releases.win.json`)
 - `Helpers/UpdateService` — Velopack `GithubSource` (repo musi być publiczne), sprawdza co 10 min,
-  pobiera w tle; restart dopiero po kliknięciu „UPDATE TO vX” w oknie tray (nie przerywa mirroringu)
+  pobiera w tle; restart dopiero po kliknięciu „Restart and update” w oknie tray (nie przerywa mirroringu)
 
 ## Architektura
 

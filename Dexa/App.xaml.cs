@@ -142,30 +142,30 @@ namespace Dexa
 
         private void UpdateNewDevicesInRepository()
         {
+            // Przed odczytem z adb: telefon usunięty w trakcie jest wtedy znany, więc nie zostanie dodany jako nowy
+            var devicesFromRepo = DeviceRepository.GetDevices();
             var currentDevices = ScrCpy.GetAllDevices().ToList();
-            AddDevicesInRepository(currentDevices);
+            AddDevicesInRepository(currentDevices, devicesFromRepo);
         }
 
-        private void AddDevicesInRepository(List<AdbDevice> currentDevices)
+        private void AddDevicesInRepository(List<AdbDevice> currentDevices, List<Device> devicesFromRepo)
         {
-            var devicesFromRepo = DeviceRepository.GetDevices();
-
             foreach (var adbDevice in currentDevices)
             {
                 var deviceFromRepo = devicesFromRepo.FirstOrDefault(d => d.Name == adbDevice.Name);
-                var isPingable = CheckIsDevicePingable(adbDevice.IpAddress);
+                var isAvailable = CheckIsDeviceAvailable(adbDevice);
 
                 if (deviceFromRepo != null)
                 {
-                    if (isPingable) deviceFromRepo.MakeAvailable();
+                    if (isAvailable) deviceFromRepo.MakeAvailable();
                     else deviceFromRepo.MakeNotAvailable();
                     deviceFromRepo.Update(adbDevice);
                     DeviceRepository.Update(deviceFromRepo, save: false);
                 }
-                else
+                else if (adbDevice.IsStateSettled)
                 {
                     var newDevice = Device.Create(adbDevice);
-                    if (isPingable) newDevice.MakeAvailable();
+                    if (isAvailable) newDevice.MakeAvailable();
                     else newDevice.MakeNotAvailable();
                     DeviceRepository.Add(newDevice, save: false);
                 }
@@ -182,12 +182,21 @@ namespace Dexa
                     deviceFromRepo.MakeAvailable();
                 else
                     deviceFromRepo.MakeNotAvailable();
+                deviceFromRepo.IsUnauthorized = false;
+                // Po wyjęciu kabla nieudane uruchomienie jest nieaktualne
+                if (!deviceFromRepo.IsRemoteConnection)
+                    deviceFromRepo.HasStartFailed = false;
 
                 DeviceRepository.Update(deviceFromRepo, save: false);
             }
 
             DeviceRepository.SaveToFile();
         }
+
+        // Telefon na kablu jest dostępny, nawet gdy nie ma adresu IP albo nie odpowiada na ping.
+        private static bool CheckIsDeviceAvailable(AdbDevice adbDevice) => adbDevice.IsRemoteConnection
+            ? CheckIsDevicePingable(adbDevice.IpAddress)
+            : adbDevice.IsReady;
 
         private static bool CheckIsDevicePingable(string ipAddress)
         {
@@ -231,6 +240,8 @@ namespace Dexa
                         scaleY = source.CompositionTarget.TransformFromDevice.M22;
                     }
 
+                    _trayWindow.MaxHeight = workArea.Height * scaleY;
+                    _trayWindow.UpdateLayout();
                     _trayWindow.Left = workArea.Right * scaleX - _trayWindow.ActualWidth;
                     _trayWindow.Top = workArea.Bottom * scaleY - _trayWindow.ActualHeight;
                     _trayWindow.Opacity = 1;

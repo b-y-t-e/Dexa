@@ -59,21 +59,17 @@ namespace Else.PhoneMirror.Repositories
             lock (_lock)
             {
                 var existing = _devices.FirstOrDefault(d => d.Name == device.Name);
-                if (existing != null)
-                {
-                    existing.HardwareName = device.HardwareName;
-                    existing.IsEmulator = device.IsEmulator;
-                    existing.IsAvailable = device.IsAvailable;
-                    existing.IsNetworkVisible = device.IsNetworkVisible;
-                    existing.IsRemoteConnection = device.IsRemoteConnection;
-                    existing.CanBeRemoteConnected = device.CanBeRemoteConnected;
-                    existing.IpAddress = device.IpAddress;
-                    existing.FriendlyName = device.FriendlyName;
-                }
-                else
-                {
-                    _devices.Add(device);
-                }
+                if (existing == null)
+                    return; // usunięty w międzyczasie przez użytkownika
+
+                existing.HardwareName = device.HardwareName;
+                existing.IsEmulator = device.IsEmulator;
+                existing.IsAvailable = device.IsAvailable;
+                existing.IsNetworkVisible = device.IsNetworkVisible;
+                existing.IsRemoteConnection = device.IsRemoteConnection;
+                existing.CanBeRemoteConnected = device.CanBeRemoteConnected;
+                existing.IpAddress = device.IpAddress;
+                existing.FriendlyName = device.FriendlyName;
             }
             if (save) SaveToFile();
         }

@@ -12,6 +12,7 @@
                   Title="Dexa Tray"
                   Icon="/Icons/Dexa.ico"
                   SizeToContent="WidthAndHeight"
+                  FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
                   WindowStyle="None" AllowsTransparency="True" Background="Transparent"
                   ShowInTaskbar="False" Topmost="True" Deactivated="Window_Deactivated">
     <i:Interaction.Triggers>
@@ -20,223 +21,313 @@
         </i:EventTrigger>
     </i:Interaction.Triggers>
     <Window.Resources>
-        <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
-        <converters:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-        <converters:BooleanToDoubleConverter x:Key="BooleanToDoubleConverter" />
-        <converters:BooleanToColorConverter x:Key="BooleanToColorConverter" />
-        <converters:BooleanToStringConverter x:Key="BooleanToStringConverter" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Dexa;component/Views/TrayTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="#1b2838" />
-            <Setter Property="Foreground" Value="#66c0f4" />
-            <Setter Property="BorderBrush" Value="#66c0f4" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10, 5" />
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#66c0f4" />
-                                <Setter Property="Foreground" Value="#1b2838" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+            <converters:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+            <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
 
-        <Style TargetType="ListBox">
-            <Setter Property="Background" Value="#171a21" />
-            <Setter Property="BorderBrush" Value="#000000" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="#66c0f4" />
-        </Style>
+            <DataTemplate x:Key="DeviceCard">
+                <Border x:Name="Card" CornerRadius="10" Margin="0,0,0,8" Padding="12,10,9,10"
+                        Background="{StaticResource CardBrush}" BorderThickness="1" BorderBrush="{StaticResource CardBrush}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="DeviceName" Text="{Binding DisplayName}" ToolTip="{Binding Name}"
+                                           FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <Ellipse x:Name="StatusDot" Width="7" Height="7" VerticalAlignment="Center"
+                                             StrokeThickness="1.5" Fill="{StaticResource AccentBrush}" />
+                                    <TextBlock Text="{Binding StatusText}" FontSize="12" Margin="6,0,0,0"
+                                               Foreground="{StaticResource TextMutedBrush}" />
+                                </StackPanel>
+                            </StackPanel>
 
-        <Style TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" Padding="{TemplateBinding Padding}" Background="Transparent">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#66c0f4" />
-                                <Setter Property="Foreground" Value="#1b2838" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+                            <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,3,0">
+                                <Button x:Name="WifiButton" Style="{StaticResource IconButton}" Margin="0,0,6,0" Content="&#xE701;"
+                                        ToolTip="Switch this phone to Wi-Fi, so you can unplug the cable"
+                                        AutomationProperties.Name="Switch to Wi-Fi"
+                                        Visibility="{Binding CanBeRemoteConnected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding DataContext.ConnectWirelessCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" />
+                                <Button x:Name="RemoveButton" Style="{StaticResource IconButton}" Margin="0,0,6,0" Content="&#xE74D;"
+                                        ToolTip="Remove from the list"
+                                        AutomationProperties.Name="Remove from the list"
+                                        Visibility="Collapsed"
+                                        Command="{Binding DataContext.AskRemoveDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" />
+                                <Button x:Name="MirrorButton" Style="{StaticResource PrimaryButton}" Content="Mirror"
+                                        Command="{Binding DataContext.TurnOnDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" />
+                                <Button x:Name="StopButton" Style="{StaticResource ActionButton}" Content="Stop"
+                                        ToolTip="Stop mirroring" Visibility="Collapsed"
+                                        Command="{Binding DataContext.TurnOffDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
 
-    </Window.Resources>
-    <Border Background="#171a21" BorderBrush="#000000" BorderThickness="1" CornerRadius="5" Padding="8">
-        <StackPanel>
-            <TextBlock Text="No connected devices" Margin="5" HorizontalAlignment="Center" Foreground="#66c0f4"
-                       Visibility="{Binding IsDeviceListEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <ListBox ItemsSource="{Binding Devices}" Margin="0" BorderBrush="Transparent" BorderThickness="0"
-                     Padding="0"
-                     Visibility="{Binding IsDeviceListEmpty, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Margin="0,0,0,6"
-                                    Opacity="{Binding IsAvailable, Converter={StaticResource BooleanToDoubleConverter}, ConverterParameter=1.0_0.7}">
-                            <Border CornerRadius="3">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="BorderThickness" Value="0"/>
-                                        <Setter Property="Padding" Value="0"/>
+                            <StackPanel x:Name="RemoveConfirmation" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                        Margin="8,0,3,0" Visibility="Collapsed">
+                                <Button Style="{StaticResource ActionButton}" Content="Cancel" Margin="0,0,6,0"
+                                        Command="{Binding DataContext.CancelRemoveDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Remove"
+                                        Command="{Binding DataContext.RemoveDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ActionButton}">
+                                            <Setter Property="Background" Value="{StaticResource RecordBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource RecordTextBrush}" />
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource RecordHoverBrush}" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <UniformGrid x:Name="Tiles" Columns="3" Margin="-3,7,0,-3" Visibility="Collapsed">
+                            <Button Command="{Binding DataContext.ToggleRecordingCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" Content="{Binding RecordingText}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
+                                        <Setter Property="Tag" Value="&#xE714;" />
+                                        <Setter Property="ToolTip" Value="Record the phone screen to a file (F5)" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                                <Setter Property="BorderThickness" Value="1"/>
-                                                <Setter Property="BorderBrush" Value="#00ff90"/>
-                                                <Setter Property="Background" Value="#0d1117"/>
-                                                <Setter Property="Padding" Value="4"/>
+                                            <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                                <Setter Property="Tag" Value="&#xE71A;" />
+                                                <Setter Property="ToolTip" Value="Stop recording and save the file (F5)" />
+                                                <Setter Property="Background" Value="{StaticResource RecordBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource RecordTextBrush}" />
                                             </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsRecording}" Value="True" />
+                                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Background" Value="{StaticResource RecordHoverBrush}" />
+                                            </MultiDataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </Border.Style>
-                                <StackPanel>
-                                    <Grid HorizontalAlignment="Stretch">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0" HorizontalAlignment="Stretch" Margin="0"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.TurnOnDeviceCommand}"
-                                                CommandParameter="{Binding}"
-                                                BorderBrush="{Binding IsRunning, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}">
-                                            <TextBlock Margin="10,4" FontSize="13" FontWeight="Medium" Text="{Binding FriendlyName}"
-                                                       Foreground="{Binding IsRunning, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#ffffff_#c8dff0}"/>
-                                        </Button>
-                                        <Button Grid.Column="1" FontFamily="Segoe MDL2 Assets" Margin="4,0,0,0"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.ConnectWirelessCommand}"
-                                                CommandParameter="{Binding}" HorizontalAlignment="Stretch"
-                                                BorderBrush="{Binding IsRunning, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}"
-                                                Visibility="{Binding CanBeRemoteConnected, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <TextBlock Margin="10,3" Text="&#xE703;"
-                                                       Foreground="{Binding IsRunning, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#ffffff_#c8dff0}"/>
-                                        </Button>
-                                        <Button Grid.Column="1" FontFamily="Segoe MDL2 Assets" Margin="4,0,0,0"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.DisconnectWirelessCommand}"
-                                                CommandParameter="{Binding}" HorizontalAlignment="Stretch"
-                                                BorderBrush="{Binding IsRunning, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}"
-                                                Visibility="{Binding IsRemoteConnection, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <TextBlock Margin="10,3" Text="&#xE711;"
-                                                       Foreground="{Binding IsRunning, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#ffffff_#c8dff0}"/>
-                                        </Button>
-                                    </Grid>
-                                    <UniformGrid Rows="1" Margin="0,4,0,0"
-                                                 Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <Button Margin="0,0,2,0" Padding="4,5"
-                                                ToolTip="Fullscreen (F11)"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.ToggleFullscreenCommand}"
-                                                CommandParameter="{Binding}"
-                                                BorderBrush="{Binding IsFullscreen, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}">
-                                            <TextBlock Margin="0,5" FontSize="12" FontFamily="Segoe MDL2 Assets" Text="&#xE740;"
-                                                       Foreground="{Binding IsFullscreen, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}"/>
-                                        </Button>
-                                        <Button Margin="0,0,2,0" Padding="4,5"
-                                                ToolTip="Game mode (F9)"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.ToggleGameModeCommand}"
-                                                CommandParameter="{Binding}"
-                                                BorderBrush="{Binding IsGameMode, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}">
-                                            <TextBlock Margin="0,5" FontSize="12" FontFamily="Segoe MDL2 Assets" Text="&#xE7FC;"
-                                                       Foreground="{Binding IsGameMode, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}"/>
-                                        </Button>
-                                        <Button Margin="0,0,2,0" Padding="4,5"
-                                                ToolTip="Record screen"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.ToggleRecordingCommand}"
-                                                CommandParameter="{Binding}"
-                                                BorderBrush="{Binding IsRecording, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#ff4444_#66c0f4}">
-                                            <TextBlock Margin="0,5" FontSize="12" FontFamily="Segoe MDL2 Assets"
-                                                       Text="{Binding IsRecording, Converter={StaticResource BooleanToStringConverter}, ConverterParameter=&#xE71A;_&#xE714;}"
-                                                       Foreground="{Binding IsRecording, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#ff4444_#66c0f4}"/>
-                                        </Button>
-                                        <Button Margin="0,0,2,0" Padding="4,5"
-                                                ToolTip="Rotate phone screen (F10)"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.ToggleOrientationCommand}"
-                                                CommandParameter="{Binding}">
-                                            <TextBlock Margin="0,5" FontSize="12" FontFamily="Segoe MDL2 Assets" Text="&#xE7AD;"/>
-                                        </Button>
-                                        <Button Margin="0,0,2,0" Padding="4,5"
-                                                ToolTip="Go to phone home screen"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.ShowDesktopCommand}"
-                                                CommandParameter="{Binding}">
-                                            <TextBlock Margin="0,5" FontSize="12" FontFamily="Segoe MDL2 Assets" Text="&#xE80F;"/>
-                                        </Button>
-                                        <Button Padding="4,5"
-                                                ToolTip="Always on top"
-                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBox}}, Path=DataContext.ToggleAlwaysOnTopCommand}"
-                                                CommandParameter="{Binding}"
-                                                BorderBrush="{Binding IsAlwaysOnTop, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}">
-                                            <TextBlock Margin="0,5" FontSize="12" FontFamily="Segoe MDL2 Assets" Text="&#xE840;"
-                                                       Foreground="{Binding IsAlwaysOnTop, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#00ff90_#66c0f4}"/>
-                                        </Button>
-                                    </UniformGrid>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+                                </Button.Style>
+                            </Button>
+                            <Button Command="{Binding DataContext.ToggleFullscreenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" Content="Fullscreen" Tag="&#xE740;" ToolTip="Fullscreen (F11)">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsFullscreen}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource ActiveBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource ActiveTextBrush}" />
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsFullscreen}" Value="True" />
+                                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Background" Value="{StaticResource ActiveHoverBrush}" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Command="{Binding DataContext.ToggleOrientationCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" Content="Rotate" Tag="&#xE7AD;" ToolTip="Rotate the phone screen (F10)"
+                                    Style="{StaticResource TileButton}" />
+                            <Button Command="{Binding DataContext.ShowDesktopCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" Content="Home" Tag="&#xE80F;" ToolTip="Go to the phone home screen (Home)"
+                                    Style="{StaticResource TileButton}" />
+                            <Button Command="{Binding DataContext.ToggleAlwaysOnTopCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" Content="On top" Tag="&#xE840;" ToolTip="Keep the window above other windows (F12)">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAlwaysOnTop}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource ActiveBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource ActiveTextBrush}" />
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsAlwaysOnTop}" Value="True" />
+                                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Background" Value="{StaticResource ActiveHoverBrush}" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Command="{Binding DataContext.ToggleGameModeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" Content="Game mode" Tag="&#xE7FC;"
+                                    ToolTip="Lower resolution for less delay (F9). Restarts mirroring.">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsGameMode}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource ActiveBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource ActiveTextBrush}" />
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsGameMode}" Value="True" />
+                                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Background" Value="{StaticResource ActiveHoverBrush}" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsRemoteConnection}" Value="True">
+                        <Setter TargetName="RemoveButton" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="RemoveButton" Property="ToolTip" Value="Disconnect Wi-Fi and remove from the list" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Status}" Value="Mirroring">
+                        <Setter TargetName="StatusDot" Property="Fill" Value="{StaticResource LiveBrush}" />
+                        <Setter TargetName="MirrorButton" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="StopButton" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="Tiles" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Status}" Value="Failed">
+                        <Setter TargetName="StatusDot" Property="Fill" Value="{StaticResource WarningBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Status}" Value="Offline">
+                        <Setter TargetName="Card" Property="Background" Value="Transparent" />
+                        <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                        <Setter TargetName="DeviceName" Property="Foreground" Value="{StaticResource TextSoftBrush}" />
+                        <Setter TargetName="DeviceName" Property="FontWeight" Value="Normal" />
+                        <Setter TargetName="StatusDot" Property="Fill" Value="Transparent" />
+                        <Setter TargetName="StatusDot" Property="Stroke" Value="{StaticResource TextMutedBrush}" />
+                        <Setter TargetName="WifiButton" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="RemoveButton" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="MirrorButton" Property="Content" Value="Connect" />
+                        <Setter TargetName="MirrorButton" Property="Style" Value="{StaticResource ActionButton}" />
+                    </DataTrigger>
+                    <!-- Telefon na kablu, którego nie ma: nie ma czego uruchomić. -->
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding Status}" Value="Offline" />
+                            <Condition Binding="{Binding IsRemoteConnection}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter TargetName="MirrorButton" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="RemoveButton" Property="Margin" Value="0" />
+                    </MultiDataTrigger>
+                    <DataTrigger Binding="{Binding IsRemovalPending}" Value="True">
+                        <Setter TargetName="Actions" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="RemoveConfirmation" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Window.Resources>
 
-            <UniformGrid Columns="2" Margin="0,0,0,5">
-                <Button Command="{Binding ToggleKeyboardCommand}" Margin="0,0,1,1"
-                        ToolTip="VIRTUAL: PC keyboard types text, the phone still shows its on-screen keyboard.&#x0a;PHYSICAL: the phone treats the PC keyboard as a physical one (no on-screen keyboard, gamepad supported).&#x0a;Click to switch mode (restarts mirroring)."
-                        Opacity="{Binding IsKeyboardEnabled, Converter={StaticResource BooleanToDoubleConverter}, ConverterParameter=1.0_0.7}"
-                        BorderBrush="{Binding IsKeyboardEnabled, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}">
-                    <TextBlock Margin="10,3" FontSize="13"
-                               Text="{Binding IsKeyboardEnabled, Converter={StaticResource BooleanToStringConverter}, ConverterParameter=VIRTUAL__KEYBOARD_PHYSICAL__KEYBOARD}"
-                               Foreground="{Binding IsKeyboardEnabled, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}"/>
-                </Button>
+    <Border Width="348" Margin="10" Background="{StaticResource WindowBrush}" BorderBrush="{StaticResource LineBrush}"
+            BorderThickness="1" CornerRadius="12" TextElement.Foreground="{StaticResource TextBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-                <Button Command="{Binding ToggleScreenCommand}" Margin="1,0,0,1"
-                        ToolTip="ON: the phone screen stays on while mirroring.&#x0a;OFF: the phone screen is turned off, the image is visible only on the PC.&#x0a;Click to switch mode (restarts mirroring)."
-                        Opacity="{Binding IsScreenOffEnabled, Converter={StaticResource BooleanToDoubleConverter}, ConverterParameter=1.0_0.7}"
-                        BorderBrush="{Binding IsScreenOffEnabled, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}">
-                    <TextBlock Margin="10,3" FontSize="13"
-                               Text="{Binding IsScreenOffEnabled, Converter={StaticResource BooleanToStringConverter}, ConverterParameter=PHONE__SCREEN__ON_PHONE__SCREEN__OFF}"
-                               Foreground="{Binding IsScreenOffEnabled, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}"/>
-                </Button>
+            <Grid Margin="16,10,10,8">
+                <StackPanel Orientation="Horizontal">
+                    <Image Source="/Dexa;component/Icons/Dexa.png" Width="20" Height="20"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="Dexa" FontSize="15" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CurrentVersion}" FontSize="12" Margin="7,2,0,0" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+                <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" Content="&#xE7E8;"
+                        ToolTip="Exit Dexa" AutomationProperties.Name="Exit Dexa"
+                        Command="{Binding ExitApplicationCommand}" />
+            </Grid>
 
-                <Button Command="{Binding ToggleAspectRatioCommand}" Margin="0,1,1,0"
-                        ToolTip="FREE WINDOW: resize the window freely, the phone rotates to portrait/landscape to match its shape.&#x0a;LOCKED RATIO: the window keeps the phone screen proportions.&#x0a;Click to switch mode (restarts mirroring)."
-                        Opacity="{Binding IsAspectRatioUnlocked, Converter={StaticResource BooleanToDoubleConverter}, ConverterParameter=1.0_0.7}"
-                        BorderBrush="{Binding IsAspectRatioUnlocked, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}">
-                    <TextBlock Margin="10,3" FontSize="13"
-                               Text="{Binding IsAspectRatioUnlocked, Converter={StaticResource BooleanToStringConverter}, ConverterParameter=FREE__WINDOW_LOCKED__RATIO}"
-                               Foreground="{Binding IsAspectRatioUnlocked, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}"/>
-                </Button>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,0,10,2" Focusable="False">
+                <StackPanel>
+                    <StackPanel Margin="16,14,16,22"
+                                Visibility="{Binding IsDeviceListEmpty, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="&#xE8EA;" FontFamily="{StaticResource IconFont}" FontSize="30" HorizontalAlignment="Center"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="Connect your phone" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource TextMutedBrush}"
+                                   Text="Turn on USB debugging in the phone's developer options, plug it in with a cable and accept the prompt on its screen." />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceCard}" Focusable="False" />
+                </StackPanel>
+            </ScrollViewer>
 
-                <Button Command="{Binding ToggleAudioCommand}" Margin="1,1,0,0"
-                        ToolTip="ON PC: sound plays on the PC, the phone is muted.&#x0a;ON PHONE: sound stays on the phone, the PC plays nothing.&#x0a;Click to switch mode (restarts mirroring)."
-                        Opacity="{Binding IsAudioEnabled, Converter={StaticResource BooleanToDoubleConverter}, ConverterParameter=1.0_0.7}"
-                        BorderBrush="{Binding IsAudioEnabled, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}">
-                    <TextBlock Margin="10,3" FontSize="13"
-                               Text="{Binding IsAudioEnabled, Converter={StaticResource BooleanToStringConverter}, ConverterParameter=SOUND__ON__PC_SOUND__ON__PHONE}"
-                               Foreground="{Binding IsAudioEnabled, Converter={StaticResource BooleanToColorConverter}, ConverterParameter=#66c0f4_#66c0f4}"/>
-                </Button>
-            </UniformGrid>
+            <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,10,12,10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,7"
+                          ToolTip="PC: sound plays on the computer and the phone is muted.&#x0a;Phone: sound stays on the phone.&#x0a;Changing this restarts mirroring.">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="Sound" />
+                        <Border Style="{StaticResource SegmentWell}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Style="{StaticResource Segment}" Content="PC" IsChecked="{Binding IsAudioEnabled}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Phone"
+                                             IsChecked="{Binding IsAudioEnabled, Converter={StaticResource InverseBooleanConverter}}" />
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                    <Grid Margin="0,0,0,7"
+                          ToolTip="On: the phone screen stays on while mirroring.&#x0a;Off: the phone screen goes dark, you see the image only on the computer.&#x0a;Changing this restarts mirroring.">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="Phone screen" />
+                        <Border Style="{StaticResource SegmentWell}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Style="{StaticResource Segment}" Content="On" IsChecked="{Binding IsScreenOffEnabled}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Off"
+                                             IsChecked="{Binding IsScreenOffEnabled, Converter={StaticResource InverseBooleanConverter}}" />
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                    <Grid Margin="0,0,0,7"
+                          ToolTip="Virtual: you type from the computer, the phone still shows its on-screen keyboard.&#x0a;Physical: the phone sees the computer keyboard as a real one (no on-screen keyboard, gamepad supported).&#x0a;Changing this restarts mirroring.">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="Keyboard" />
+                        <Border Style="{StaticResource SegmentWell}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Style="{StaticResource Segment}" Content="Virtual" IsChecked="{Binding IsKeyboardEnabled}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Physical"
+                                             IsChecked="{Binding IsKeyboardEnabled, Converter={StaticResource InverseBooleanConverter}}" />
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                    <Grid ToolTip="Locked: the window keeps the proportions of the phone screen.&#x0a;Free: resize the window freely, the phone rotates to match its shape.&#x0a;Changing this restarts mirroring.">
+                        <TextBlock Style="{StaticResource SettingLabel}" Text="Window shape" />
+                        <Border Style="{StaticResource SegmentWell}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Style="{StaticResource Segment}" Content="Locked"
+                                             IsChecked="{Binding IsAspectRatioUnlocked, Converter={StaticResource InverseBooleanConverter}}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Free" IsChecked="{Binding IsAspectRatioUnlocked}" />
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
 
-            <Button Command="{Binding ApplyUpdateCommand}" Margin="0,0,0,5"
-                    ToolTip="A new version has been downloaded. Click to restart Dexa and install it."
-                    BorderBrush="#00ff90"
+            <Border Grid.Row="3" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,6,8,6"
                     Visibility="{Binding HasUpdate, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <TextBlock Margin="10, 3" Text="{Binding UpdateButtonText}" Foreground="#00ff90" />
-            </Button>
-
-            <Button Command="{Binding ExitApplicationCommand}">
-                <TextBlock Margin="10, 3" Text="Exit" />
-            </Button>
-        </StackPanel>
+                <Grid>
+                    <TextBlock Text="{Binding UpdateText}" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Content="Restart and update"
+                            ToolTip="The new version is already downloaded. Dexa will restart to install it."
+                            Command="{Binding ApplyUpdateCommand}" />
+                </Grid>
+            </Border>
+        </Grid>
     </Border>
 </views:BaseWindow>

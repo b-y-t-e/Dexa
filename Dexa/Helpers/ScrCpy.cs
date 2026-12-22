@@ -19,6 +19,7 @@ public static class ScrCpy
 
     private static readonly IMemoryCache _deviceCache = new MemoryCache(new MemoryCacheOptions());
     private static readonly TimeSpan _deviceCacheDuration = TimeSpan.FromSeconds(1);
+    private static int _disconnectCount;
 
     private static readonly IMemoryCache _deviceInfoCache = new MemoryCache(new MemoryCacheOptions());
     private static readonly TimeSpan _deviceInfoCacheDuration = TimeSpan.FromMinutes(5);
@@ -28,15 +29,17 @@ public static class ScrCpy
         if (_deviceCache.TryGetValue("", out var cachedDevices))
             return cachedDevices as List<AdbDevice>;
 
+        var disconnectCountBeforeRead = Volatile.Read(ref _disconnectCount);
         var devices = RunAdb($"devices")
             .Split(new[] { '\n', '\r' })
             .Where((x, i) => !string.IsNullOrEmpty(x) && i > 0)
-            .Select(x => x.IndexOf("\t") >= 0 ? x.Substring(0, x.IndexOf("\t")) : x)
+            .Select(ParseDeviceLine)
             .ToList();
 
         var allDevices = devices
-            .Select(deviceName =>
+            .Select(device =>
             {
+                var (deviceName, state) = device;
                 var ip = GetIp(deviceName);
                 var isEmulator = deviceName.ToLower().Contains("emulator");
                 var isWifi = IpHelper.IsIpAddress(deviceName);
@@ -49,7 +52,8 @@ public static class ScrCpy
                     isEmulator: isEmulator,
                     isNetworkVisible: IpHelper.IsLocalIpAddress(ip),
                     friendlyName: GetDeviceFriendlyName(deviceName, isWifi),
-                    canBeRemoteConnected: false);
+                    canBeRemoteConnected: false,
+                    state: state);
             })
             .ToList();
 
@@ -78,9 +82,17 @@ public static class ScrCpy
             device.CanBeRemoteConnected = wifiDevice == null;
         }
 
-        _deviceCache.Set("", allDevices, _deviceCacheDuration);
+        // Lista odczytana przed rozłączeniem telefonu nadal go zawiera
+        if (disconnectCountBeforeRead == Volatile.Read(ref _disconnectCount))
+            _deviceCache.Set("", allDevices, _deviceCacheDuration);
 
         return allDevices;
+    }
+
+    private static (string Name, string State) ParseDeviceLine(string line)
+    {
+        var columns = line.Split('\t', 2);
+        return (columns[0], columns.Length > 1 ? columns[1].Trim() : "");
     }
 
     private static string GetDeviceFriendlyName(string deviceName, bool isWifi)
@@ -93,7 +105,7 @@ public static class ScrCpy
             var friendlyName = string.IsNullOrEmpty(model) ? deviceName : model;
 
             if (isWifi)
-                friendlyName += " ⫽ WiFi";
+                friendlyName += Device.WifiNameSuffix;
 
             return friendlyName;
         }
@@ -157,7 +169,10 @@ public static class ScrCpy
 
     public static void DisconnectWireless(string hardwareDevice)
     {
-        RunAdb($"-s {hardwareDevice} disconnect");
+        // Bez adresu adb rozłączyłoby wszystkie telefony Wi-Fi
+        RunAdb($"disconnect {hardwareDevice}");
+        Interlocked.Increment(ref _disconnectCount);
+        _deviceCache.Remove("");
     }
 
     public static string BuildScrcpyArguments(
